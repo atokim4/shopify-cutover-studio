@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shopify Cutover Studio: what breaks in your Shopify app in Jan 2027</title>
+    <meta
+      name="description"
+      content="Free in-browser check for Shopify app repos: expiring offline tokens (Jan 1 2027), API 2026-01 sunset, unordered IDs, Dec 2026 security releases, plus a refresh-token race lab. Nothing is uploaded."
+    />
+    <meta name="theme-color" content="#13322b" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar">
+      <div class="bar__in">
+        <a class="brand" href="#check">
+          <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="5" width="28" height="22" rx="3" />
+            <path d="M7 12h8M7 17h12M7 22h6M22 11v12M22 11l4 4" />
+          </svg>
+          <span class="brand__name">Cutover Studio</span>
+          <span class="brand__for">for Shopify apps</span>
+        </a>
+        <nav class="tabs" aria-label="Sections">
+          <a class="tabs__a" href="#check" data-tab="check">Check a repo</a>
+          <a class="tabs__a" href="#lab" data-tab="lab">Refresh race lab</a>
+          <a class="tabs__a" href="#sources" data-tab="sources">Deadlines &amp; sources</a>
+        </nav>
+        <p class="bar__note">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2M3 7h10v7H3z" /></svg>
+          Runs in your browser. Nothing is uploaded.
+        </p>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section id="panel-check" class="panel" data-panel="check" aria-labelledby="h-check"></section>
+      <section id="panel-lab" class="panel" data-panel="lab" aria-labelledby="h-lab" hidden></section>
+      <section
+        id="panel-sources"
+        class="panel"
+        data-panel="sources"
+        aria-labelledby="h-sources"
+        hidden
+      ></section>
+    </main>
+    <footer class="foot">
+      <div class="foot__in" id="foot"></div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
