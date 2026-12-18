@@ -11,6 +11,7 @@ import { door, readVia, REPO_URL } from "./ui/attribution.ts";
 import { h } from "./ui/dom.ts";
 import { mountCheck } from "./ui/check.ts";
 import { mountLab } from "./ui/lab.ts";
+import { mountFix } from "./ui/fix.ts";
 import { mountSources } from "./ui/sources.ts";
 
 /** One request/response channel per worker, matched by id. */
@@ -55,6 +56,7 @@ const lab = channel<{ configs: LabConfig[] }, LabSummary[]>(
 const panels = {
   check: document.getElementById("panel-check")!,
   lab: document.getElementById("panel-lab")!,
+  fix: document.getElementById("panel-fix")!,
   sources: document.getElementById("panel-sources")!,
 };
 type Tab = keyof typeof panels;
@@ -65,6 +67,7 @@ function mount(tab: Tab) {
   mounted.add(tab);
   if (tab === "check") mountCheck(panels.check, { run: (input) => analyze({ input }) });
   if (tab === "lab") mountLab(panels.lab, { run: (configs) => lab({ configs }) });
+  if (tab === "fix") mountFix(panels.fix);
   if (tab === "sources") mountSources(panels.sources);
 }
 

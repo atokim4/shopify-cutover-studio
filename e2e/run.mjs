@@ -190,6 +190,16 @@ try {
     (await page.locator(".src table").nth(1).locator("tbody tr").count()) === 25,
   );
 
+  // fix
+  await page.locator('a[data-tab="fix"]').click();
+  await page.waitForSelector("#panel-fix table");
+  ok("fix tab shows before/after rows", (await page.locator("#panel-fix tbody tr").count()) === 2);
+  ok(
+    "fix tab links the codemod repo",
+    (await page.locator('#panel-fix a[href="https://github.com/atokim4/shopify-token-codemod"]').count()) === 1,
+  );
+  await page.screenshot({ path: `${SHOTS}/04-fix-desktop.png` });
+
   // attribution
   await page.goto(`${BASE}/?via=pph#check`);
   const foot = await page.locator("#foot").textContent();
