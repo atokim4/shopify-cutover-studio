@@ -34,7 +34,7 @@ export function isLockfile(path: string): boolean {
   return LOCKS.has(baseName(path));
 }
 
-function relevant(path: string): boolean {
+export function relevant(path: string): boolean {
   return !SKIP_DIR.test(path) && WANT.test(path);
 }
 

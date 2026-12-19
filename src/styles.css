@@ -1141,3 +1141,34 @@ textarea:focus,
     color: inherit;
   }
 }
+.repourl {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+.repourl > label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.repourl__row {
+  display: flex;
+  gap: 0.5rem;
+}
+.repourl input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: #fff;
+  padding: 0.5rem 0.6rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  caret-color: var(--shell);
+}
+.repourl input:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 1px;
+}
+.repourl .fine {
+  margin: 0;
+}

@@ -1,6 +1,6 @@
 # Shopify Cutover Studio
 
-A free check for Shopify app repos before the January 2027 changes. Drop in your repo ZIP (or paste `package.json`, the lockfile and `shopify.app.toml`) and it tells you what breaks, on which date, in which file and line, and how to fix it. It runs in your browser. Nothing is uploaded, and the page makes no requests to other sites.
+A free check for Shopify app repos before the January 2027 changes. Give it a public GitHub repo URL, drop in your repo ZIP, or paste `package.json`, the lockfile and `shopify.app.toml`. It tells you what breaks, on which date, in which file and line, and how to fix it. It runs in your browser and nothing is uploaded. The only outside requests are the GitHub reads when you use a repo URL (api.github.com for the file list, raw.githubusercontent.com for up to 400 relevant files, pinned to one commit).
 
 Live: https://shopify-cutover-studio.netlify.app
 
@@ -64,7 +64,7 @@ Node 22.18 or newer. The site is static (`dist/`). `public/_headers` sets a stri
 ## Layout
 
 ```
-src/ingest/      ZIP and pasted-file input
+src/ingest/      ZIP, pasted-file and public GitHub URL input
 src/lockfile/    npm, pnpm, yarn, bun, composer and Gemfile lockfile parsers
 src/rules/       the 25 checks, their sources and deadlines
 src/race/        discrete-event simulator, token endpoint stub, Web Worker

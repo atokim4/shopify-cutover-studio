@@ -44,6 +44,7 @@ try {
   const page = await ctx.newPage();
   const problems = [];
   const foreign = [];
+  const github = [];
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   page.on("pageerror", (e) => problems.push(String(e)));
   page.on("request", (r) => {
@@ -52,8 +53,10 @@ try {
       !["127.0.0.1", "localhost"].includes(u.hostname) &&
       !u.protocol.startsWith("blob") &&
       !u.protocol.startsWith("data")
-    )
-      foreign.push(r.url());
+    ) {
+      if (["api.github.com", "raw.githubusercontent.com"].includes(u.hostname)) github.push(r.url());
+      else foreign.push(r.url());
+    }
   });
 
   await page.goto(`${BASE}/`);
@@ -142,6 +145,58 @@ try {
     "ZIP upload runs the checks",
     (await page.locator("#f-V01").getAttribute("class"))?.includes("finding--fail"),
   );
+
+  // public GitHub URL (GitHub stubbed, so the run is hermetic; the CSP still has to allow both hosts)
+  ok("nothing sent to GitHub before a URL is submitted", github.length === 0, github.slice(0, 2).join(" "));
+  const SHA = "0123456789abcdef0123456789abcdef01234567";
+  const RAW = {
+    "package.json": JSON.stringify({ dependencies: { "@shopify/shopify-api": "15.1.4" } }),
+    "package-lock.json": JSON.stringify({
+      packages: { "node_modules/@shopify/shopify-api": { version: "15.1.4" } },
+    }),
+    "app/shopify.server.ts": "shopifyApp({ apiVersion: ApiVersion.October25 });",
+  };
+  const json = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  await page.route("https://api.github.com/**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === "/repos/demo-org/demo-app") return route.fulfill(json({ default_branch: "main" }));
+    if (u.pathname === "/repos/demo-org/demo-app/commits/main") return route.fulfill(json({ sha: SHA }));
+    if (u.pathname === `/repos/demo-org/demo-app/git/trees/${SHA}`)
+      return route.fulfill(
+        json({
+          truncated: false,
+          tree: [
+            ...Object.entries(RAW).map(([path, t]) => ({ path, type: "blob", size: t.length })),
+            { path: "node_modules/x/package.json", type: "blob", size: 10 },
+            { path: "app", type: "tree" },
+          ],
+        }),
+      );
+    return route.fulfill({ status: 404, body: "{}" });
+  });
+  await page.route("https://raw.githubusercontent.com/**", (route) => {
+    const path = new URL(route.request().url()).pathname.split(`/${SHA}/`)[1];
+    return RAW[path] ? route.fulfill({ status: 200, body: RAW[path] }) : route.fulfill({ status: 404 });
+  });
+  await page.fill("#repo-url", "nope.example.com/a/b");
+  await page.getByRole("button", { name: "Check repo" }).click();
+  ok(
+    "non-GitHub URL is refused with a message",
+    (await page.locator(".err").textContent())?.includes("github.com"),
+  );
+  await page.fill("#repo-url", "https://github.com/demo-org/demo-app");
+  await page.getByRole("button", { name: "Check repo" }).click();
+  await page.waitForFunction(() =>
+    document.querySelector(".res__name")?.textContent?.startsWith("demo-org/demo-app@"),
+  );
+  ok(
+    "GitHub URL reads only relevant files and runs the checks",
+    (await page.locator("#f-V01").getAttribute("class"))?.includes("finding--fail") &&
+      !github.some((u) => u.includes("node_modules")) &&
+      github.filter((u) => u.includes("raw.githubusercontent.com")).length === 3,
+    `${github.length} GitHub requests`,
+  );
+  await page.unrouteAll();
 
   // broken ZIP -> readable error
   await page.setInputFiles("#repo-file", {

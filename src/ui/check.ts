@@ -3,6 +3,7 @@ import { renderMarkdown } from "../report/markdown.ts";
 import { DEADLINES, SOURCES } from "../rules/sources.ts";
 import type { Status } from "../rules/types.ts";
 import { ruleById, type AuditView, type FindingView } from "../rules/view.ts";
+import { fromGitHub, parseRepoUrl } from "../ingest/github.ts";
 import { departureBoard } from "./board.ts";
 import { announce, clear, h, icon } from "./dom.ts";
 
@@ -124,6 +125,31 @@ export function mountCheck(root: HTMLElement, deps: CheckDeps): { show(view: Aud
     ),
     fileInput,
   );
+  const urlInput = h("input", {
+    type: "text",
+    id: "repo-url",
+    name: "repo-url",
+    inputmode: "url",
+    autocomplete: "off",
+    spellcheck: "false",
+    placeholder: "github.com/owner/repo",
+  });
+  const urlForm = h(
+    "form",
+    { class: "repourl", novalidate: true },
+    h("label", { for: "repo-url" }, "Public GitHub repo"),
+    h(
+      "div",
+      { class: "repourl__row" },
+      urlInput,
+      h("button", { type: "submit", class: "btn btn--primary" }, icon("play"), "Check repo"),
+    ),
+    h(
+      "p",
+      { class: "fine" },
+      "Your browser reads the files from GitHub directly. Only the repo name leaves this page. Branch or folder links work too.",
+    ),
+  );
   const busy = h(
     "p",
     { class: "busy", hidden: true, "aria-hidden": "true" },
@@ -181,6 +207,7 @@ export function mountCheck(root: HTMLElement, deps: CheckDeps): { show(view: Aud
       { class: "lead" },
       "25 checks for the Jan 2027 cutovers: expiring offline tokens, the API 2026-01 sunset, unordered IDs and the December security releases. Each finding shows the file and line, the deadline, a fix and Shopify's own source.",
     ),
+    urlForm,
     drop,
     busy,
     error,
@@ -197,7 +224,8 @@ export function mountCheck(root: HTMLElement, deps: CheckDeps): { show(view: Aud
   const setBusy = (on: boolean) => {
     busy.hidden = !on;
     root.setAttribute("aria-busy", on ? "true" : "false");
-    for (const b of root.querySelectorAll<HTMLButtonElement>(".sample, .paste button")) b.disabled = on;
+    for (const b of root.querySelectorAll<HTMLButtonElement>(".sample, .paste button, .repourl button"))
+      b.disabled = on;
   };
   const fail = (msg: string) => {
     error.textContent = msg;
@@ -255,6 +283,34 @@ export function mountCheck(root: HTMLElement, deps: CheckDeps): { show(view: Aud
     if (!entries.length)
       return fail("Paste at least one file first (package.json and the lockfile give the most).");
     void go({ kind: "texts", name: "Pasted files", entries });
+  });
+  urlForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.hidden = true;
+    let ref;
+    try {
+      ref = parseRepoUrl(urlInput.value);
+    } catch (err) {
+      return fail((err as Error).message);
+    }
+    setBusy(true);
+    const label = busy.lastChild!;
+    try {
+      const repo = await fromGitHub(ref, undefined, (done, total) => {
+        label.textContent = `Reading ${done} of ${total} files from GitHub`;
+      });
+      label.textContent = "Reading files";
+      await go({
+        kind: "texts",
+        name: repo.name,
+        entries: [...repo.files].map(([path, text]) => ({ path, text })),
+        skipped: [...repo.skipped],
+      });
+    } catch (err) {
+      label.textContent = "Reading files";
+      fail((err as Error).message);
+      setBusy(false);
+    }
   });
   sampleList.addEventListener("click", async (e) => {
     const btn = (e.target as Element).closest<HTMLButtonElement>("[data-sample]");
