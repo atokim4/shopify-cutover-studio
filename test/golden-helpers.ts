@@ -30,8 +30,8 @@ function walk(dir: string, root: string, out: { path: string; text: string }[]) 
   }
 }
 
-export function auditGolden(id: string): Audit {
-  const root = join(GOLDEN_DIR, "repos", id);
+export function auditGolden(id: string, dir = GOLDEN_DIR): Audit {
+  const root = join(dir, "repos", id);
   const entries: { path: string; text: string }[] = [];
   walk(root, root, entries);
   return audit(fromTexts(id, entries));

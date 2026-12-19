@@ -6,7 +6,8 @@ import type { CodeFile, Evidence, Framework, RepoContext } from "./types.ts";
 const CODE_EXT = /\.(m?[jt]sx?|cjs|cts|mts|php|rb|py)$/;
 const TEST_PATH = /(^|\/)(tests?|__tests__|__mocks__|spec|e2e|fixtures?)(\/|$)|[._-](test|spec)\.[a-z]+$/;
 const OPS_PATH =
-  /(^|\/)(scripts?|tools|bin|seed|seeds|migrations?|debug)(\/|$)|(^|\/)(seed|debug)[^/]*\.[a-z]+$/;
+  /(^|\/)(scripts?|tools|bin|seed|seeds|migrations?|debug)(\/|$)|(^|\/)(seed|debug)[^/]*\.[a-z]+$|^(test|check|clear|fix|debug|backfill|inspect|dump|reset|cleanup|list)[-_][^/]*\.(m?[jt]s|cjs)$/;
+// The last branch: one-off scripts left in the repo root (`test-graphql.mjs`, `check-sessions.mjs`), not app code.
 const GENERATED = /\.d\.ts$|\.generated\.|(^|\/)(extensions)\//;
 
 /**

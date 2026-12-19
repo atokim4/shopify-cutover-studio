@@ -413,9 +413,41 @@ const TOKEN_NEAR =
  * Locks that guard the Shopify token itself: the lock line is code (not a log message) and within 6 lines there is
  * Shopify session / offline-token code plus token code. Locks around orders, jobs or another provider's token don't count.
  */
+/**
+ * In-process single flight keyed by shop: `if (!m.has(shop)) { m.set(shop, load().finally(() => m.delete(shop))) }`
+ * around the SDK's offline-session load or a refresh. Counts when the guarded block touches the Shopify session and a
+ * token; a cache of client-credentials tokens is a different token and does not count.
+ */
+function singleFlight(f: CodeFile): Evidence | null {
+  const re = /\b(\w+)\.has\(\s*(\w+)\s*\)/g;
+  for (let m = re.exec(f.code); m; m = re.exec(f.code)) {
+    const [, map, key] = m;
+    if (!/shop|session/i.test(key ?? "")) continue;
+    const rest = f.code.slice(m.index, m.index + 3000);
+    const set = new RegExp(`\\b${map}\\.set\\(\\s*${key}\\s*,`).exec(rest);
+    if (
+      !set ||
+      !new RegExp(`\\.finally\\([^)]*\\)\\s*=>\\s*\\{?\\s*${map}\\.delete\\(\\s*${key}\\b`).test(rest)
+    )
+      continue;
+    const block = rest.slice(0, set.index);
+    if (/client_credentials/.test(block)) continue;
+    if (!/unauthenticated\s*\.\s*admin|loadSession|\bload\w*\(|refresh/i.test(block)) continue;
+    if (!SHOPIFY_SESSION.test(block) || !TOKEN_NEAR.test(block)) continue;
+    const line = lineOfIndex(f.code, m.index);
+    return { file: f.path, line, text: (f.text.split("\n")[line - 1] ?? "").trim().slice(0, 200) };
+  }
+  return null;
+}
+
 export function refreshLocks(ctx: RepoContext): Evidence[] {
   const out: Evidence[] = [];
   for (const f of ctx.code) {
+    const sf = singleFlight(f);
+    if (sf) {
+      out.push(sf);
+      continue;
+    }
     const lines = f.code.split("\n");
     const re = new RegExp(LOCK_RE.source, "g");
     for (let m = re.exec(f.code); m; m = re.exec(f.code)) {

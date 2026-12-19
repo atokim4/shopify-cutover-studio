@@ -219,6 +219,12 @@ export async function sync(shop) {
   it("the same in scripts/ is only a warning", () => {
     expect(status(app({ "scripts/backfill.mjs": raw }), "T06")).toBe("warn");
   });
+  it("a one-off script in the repo root is only a warning; a root server file is app code", () => {
+    expect(status(app({ "test-graphql.mjs": raw }), "T06")).toBe("warn");
+    expect(status(app({ "check-sessions.js": raw }), "T06")).toBe("warn");
+    expect(status(app({ "server.js": raw }), "T06")).toBe("fail");
+    expect(status(app({ "app/test-graphql.server.ts": raw }), "T06")).toBe("fail");
+  });
   it("session from authenticate.admin in the same request is fine", () => {
     const ok = `export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
@@ -280,6 +286,39 @@ if (claimed.count) await refreshAccessToken(session.refreshToken);`;
   it("a job lease is not a token lock", () => {
     const job = `if (!(await renewLease(job.id, workerId))) throw new LeaseLostError(); const leaseUntil = 1; session.accessToken;`;
     expect(status(app({ "app/cron.server.ts": cron, "app/jobs.server.ts": job }), "T07")).toBe("warn");
+  });
+  it("an in-process single flight per shop around the offline session load passes", () => {
+    const sf = `const loads = new Map();
+export function offlineAdmin(shop) {
+  if (!loads.has(shop)) {
+    const load = shopify.unauthenticated.admin(shop)
+      .then((ctx) => { if (!ctx.session.accessToken) throw new Error("no offline session"); return ctx; })
+      .finally(() => loads.delete(shop));
+    loads.set(shop, load);
+  }
+  return loads.get(shop);
+}`;
+    const a = app({ "app/cron.server.ts": cron, "app/offline.server.ts": sf });
+    expect(status(a, "T07")).toBe("pass");
+    expect(finding(a, "T07").evidence[0]?.file).toBe("app/offline.server.ts");
+  });
+  it("a single flight around a client-credentials token or keyed by order is not a refresh lock", () => {
+    const cc = `const pending = new Map();
+export function token(shop) {
+  if (!pending.has(shop)) {
+    const p = fetch(url, { body: new URLSearchParams({ grant_type: "client_credentials" }) })
+      .then((r) => r.json()).then((b) => b.access_token).finally(() => pending.delete(shop));
+    pending.set(shop, p);
+  }
+  return pending.get(shop);
+}`;
+    const order = `const busy = new Map();
+export function sync(orderId) {
+  if (!busy.has(orderId)) { const p = loadOrder(orderId).finally(() => busy.delete(orderId)); busy.set(orderId, p); }
+  return busy.get(orderId);
+}`;
+    expect(status(app({ "app/cron.server.ts": cron, "app/cc.server.ts": cc }), "T07")).toBe("warn");
+    expect(status(app({ "app/cron.server.ts": cron, "app/order.server.ts": order }), "T07")).toBe("warn");
   });
   it("webhook handlers that use admin count as outside a page load", () => {
     const wh = `export const action = async ({ request }) => { const { admin, payload } = await authenticate.webhook(request); await admin.graphql(Q); };`;
