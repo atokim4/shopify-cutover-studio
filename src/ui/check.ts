@@ -205,7 +205,7 @@ export function mountCheck(root: HTMLElement, deps: CheckDeps): { show(view: Aud
     h(
       "p",
       { class: "lead" },
-      "25 checks for the Jan 2027 cutovers: expiring offline tokens, the API 2026-01 sunset, unordered IDs and the December security releases. Each finding shows the file and line, the deadline, a fix and Shopify's own source.",
+      "26 checks for the Jan 2027 cutovers: expiring offline tokens, the API 2026-01 sunset, unordered IDs and the December security releases. Each finding shows the file and line, the deadline, a fix and Shopify's own source.",
     ),
     urlForm,
     drop,

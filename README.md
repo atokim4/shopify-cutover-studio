@@ -26,7 +26,7 @@ Before writing the checks I read 160 open-source Shopify Node apps by hand. The 
 
 ## What it checks
 
-25 checks in five groups. Each one has a severity, a deadline, the file and line it matched, a fix snippet and a source link.
+26 checks in five groups. Each one has a severity, a deadline, the file and line it matched, a fix snippet and a source link.
 
 - **Expiring offline tokens:** package version, the `expiringOfflineAccessTokens` flag, whether session storage keeps the refresh token (including the Prisma adapter before 8.0.0), Prisma columns and migrations, stored tokens used outside the library, refresh coordination for background work, `invalid_grant` handling and token rotation in hand-written refresh code, `expiring=1` on hand-written token exchange.
 - **API versions:** pinned versions in code, in `shopify.app.toml` webhooks and in hard-coded `/admin/api/<version>/` URLs.
@@ -66,7 +66,7 @@ Node 22.18 or newer. The site is static (`dist/`). `public/_headers` sets a stri
 ```
 src/ingest/      ZIP, pasted-file and public GitHub URL input
 src/lockfile/    npm, pnpm, yarn, bun, composer and Gemfile lockfile parsers
-src/rules/       the 25 checks, their sources and deadlines
+src/rules/       the 26 checks, their sources and deadlines
 src/race/        discrete-event simulator, token endpoint stub, Web Worker
 src/report/      Markdown export
 src/ui/          the three screens

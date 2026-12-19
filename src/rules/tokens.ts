@@ -594,6 +594,54 @@ body: new URLSearchParams({
   },
 };
 
+/** Calls into the archived shopify/shopify-api PHP library that create or use non-expiring offline tokens. */
+const PHP_OLD_TOKEN =
+  /\bOAuth::(?:begin|callback)\s*\(|\bUtils::loadOfflineSession\s*\(|\bnew\s+\\?(?:Shopify\\Auth\\)?FileSessionStorage\b/;
+const PHP_NOT_EXPIRING = /exchangeUsingTokenExchange\s*\([^;]*\bexpiring\s*:\s*false\b/;
+const PHP_NEW_TOKEN = /->\s*(?:exchangeUsingTokenExchange|refreshTokenExchangedAccessToken)\s*\(/;
+
+export const T11_PHP_ARCHIVED_LIB: Rule = {
+  id: "T11",
+  area: "tokens",
+  title: "PHP app gets and refreshes tokens through shopify-app-php",
+  severity: "breaks",
+  deadline: "jan1",
+  source: "tokenFaq",
+  fix: `// composer require shopify/shopify-app-php:^1.2
+$app = new \\Shopify\\App\\ShopifyApp(clientId: $id, clientSecret: $secret);
+// install / app home: token exchange returns an expiring offline token
+$res = $app->exchangeUsingTokenExchange(accessMode: 'offline', idToken: $idToken);  // expiring defaults to true
+// store accessToken, refreshToken, expires, refreshTokenExpires; before each background Admin call:
+$fresh = $app->refreshTokenExchangedAccessToken($storedToken);  // save the rotated pair in one write`,
+  check(ctx) {
+    if (ctx.framework !== "php") return na("Not a PHP Shopify app.");
+    const app = ctx.code.filter((f) => f.path.endsWith(".php") && !f.ops);
+    const old = [...grep(app, PHP_OLD_TOKEN, 6), ...grep(app, PHP_NOT_EXPIRING, 3)];
+    const modern = grep(app, PHP_NEW_TOKEN, 3);
+    if (old.length)
+      return {
+        status: "fail",
+        message: `${old.length} place${old.length > 1 ? "s still get or use" : " still gets or uses"} a non-expiring offline token: the archived shopify/shopify-api flow (OAuth::begin/callback, loadOfflineSession, file sessions) or token exchange with expiring: false. Nothing refreshes those tokens.`,
+        evidence: old,
+      };
+    if (modern.some((e) => /refreshTokenExchangedAccessToken/.test(e.text)))
+      return pass("Uses shopify-app-php token exchange and refresh.", modern);
+    if (modern.length)
+      return {
+        status: "warn",
+        message:
+          "Token exchange is there, but nothing calls refreshTokenExchangedAccessToken, so background jobs will hold an expired token after an hour.",
+        evidence: modern,
+      };
+    return {
+      status: "manual",
+      message:
+        "No token exchange or archived OAuth calls found in PHP code. Check where offline tokens come from.",
+      evidence: [],
+    };
+  },
+};
+
 export const TOKEN_RULES: readonly Rule[] = [
   T01_SDK,
   T02_FLAG,
@@ -605,4 +653,5 @@ export const TOKEN_RULES: readonly Rule[] = [
   T08_INVALID_GRANT,
   T09_ROTATION,
   T10_EXPIRING_PARAM,
+  T11_PHP_ARCHIVED_LIB,
 ];

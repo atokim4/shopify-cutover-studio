@@ -241,8 +241,8 @@ try {
   await page.locator('a[data-tab="sources"]').click();
   await page.waitForSelector(".src table");
   ok(
-    "sources tab lists 25 checks",
-    (await page.locator(".src table").nth(1).locator("tbody tr").count()) === 25,
+    "sources tab lists 26 checks",
+    (await page.locator(".src table").nth(1).locator("tbody tr").count()) === 26,
   );
 
   // fix

@@ -60,9 +60,9 @@ const status = (a: ReturnType<typeof app>, id: string) => a.findings.find((f) =>
 const finding = (a: ReturnType<typeof app>, id: string) => a.findings.find((f) => f.rule.id === id)!;
 
 describe("rule catalogue", () => {
-  it("has 25 rules with unique ids", () => {
-    expect(RULES).toHaveLength(25);
-    expect(new Set(RULES.map((r) => r.id)).size).toBe(25);
+  it("has 26 rules with unique ids", () => {
+    expect(RULES).toHaveLength(26);
+    expect(new Set(RULES.map((r) => r.id)).size).toBe(26);
   });
   it.each(RULES.map((r) => [r.id, r] as const))("%s cites a source, a deadline and a fix", (_id, r) => {
     expect(SOURCES[r.source].url).toMatch(/^https:\/\/(shopify\.dev|community\.shopify\.dev)\//);
@@ -75,7 +75,7 @@ describe("rule catalogue", () => {
   });
   it("a crashing rule becomes a warning, not a broken page", () => {
     const a = audit(fromTexts("x", [{ path: "package.json", text: "{}" }]));
-    expect(a.findings).toHaveLength(25);
+    expect(a.findings).toHaveLength(26);
   });
 });
 
@@ -583,5 +583,61 @@ describe("ordering", () => {
     expect(order.indexOf("fail")).toBe(0);
     const fails = a.findings.filter((f) => f.status === "fail").map((f) => DEADLINES[f.rule.deadline].date);
     expect([...fails].sort()).toEqual(fails);
+  });
+});
+
+describe("T11 PHP token flow (ported from the PHP scanner rules)", () => {
+  const php = (files: Record<string, string>) =>
+    audit(
+      fromTexts("php", [
+        { path: "composer.json", text: JSON.stringify({ require: { "shopify/shopify-app-php": "^1.2" } }) },
+        ...Object.entries(files).map(([path, text]) => ({ path, text })),
+      ]),
+    );
+  it("n/a for Node apps", () => {
+    expect(status(app(), "T11")).toBe("na");
+  });
+  it("archived OAuth::callback fails with file:line", () => {
+    const a = php({
+      "src/Auth.php": "<?php\nuse Shopify\\Auth\\OAuth;\n\n$session = OAuth::callback($_COOKIE, $_GET);\n",
+    });
+    const f = finding(a, "T11");
+    expect(f.status).toBe("fail");
+    expect(f.evidence[0]).toMatchObject({ file: "src/Auth.php", line: 4 });
+  });
+  it("loadOfflineSession in a job fails", () => {
+    const a = php({ "src/Jobs/Sync.php": "<?php\n$s = Utils::loadOfflineSession($shop);\n" });
+    expect(status(a, "T11")).toBe("fail");
+  });
+  it("token exchange with expiring: false fails", () => {
+    const a = php({
+      "src/Install.php":
+        "<?php\n$r = $app->exchangeUsingTokenExchange(accessMode: 'offline', idToken: $t, expiring: false);\n$app->refreshTokenExchangedAccessToken($x);\n",
+    });
+    expect(status(a, "T11")).toBe("fail");
+  });
+  it("exchange + refresh passes", () => {
+    const a = php({
+      "src/Install.php": "<?php\n$r = $app->exchangeUsingTokenExchange(accessMode: 'offline', idToken: $t);\n",
+      "src/Jobs/Sync.php": "<?php\n$fresh = $app->refreshTokenExchangedAccessToken($stored);\n",
+    });
+    expect(status(a, "T11")).toBe("pass");
+  });
+  it("exchange without any refresh warns", () => {
+    const a = php({
+      "src/Install.php": "<?php\n$r = $app->exchangeUsingTokenExchange(accessMode: 'offline', idToken: $t);\n",
+    });
+    expect(status(a, "T11")).toBe("warn");
+  });
+  it("commented-out archived call does not count, one-off scripts are ignored", () => {
+    const a = php({
+      "src/Auth.php":
+        "<?php\n// OAuth::callback($_COOKIE, $_GET);\n$app->refreshTokenExchangedAccessToken($t);\n",
+      "scripts/old.php": "<?php\nUtils::loadOfflineSession($shop);\n",
+    });
+    expect(status(a, "T11")).toBe("pass");
+  });
+  it("no token code at all asks for a manual look", () => {
+    expect(status(php({ "src/Index.php": "<?php\necho 'hi';\n" }), "T11")).toBe("manual");
   });
 });
